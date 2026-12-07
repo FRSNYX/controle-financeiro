@@ -156,7 +156,14 @@ export default function Reports() {
           value={money(ind?.net_worth_growth)}
           tone={(ind?.net_worth_growth ?? 0) >= 0 ? 'positive' : 'negative'}
           icon={ArrowUpRight}
-          hint={percent(ind?.net_worth_growth_pct ?? 0)}
+          // A base do percentual agora aparece na tela: antes, "310,0%" não
+          // dizia 310% de quê (bug 8). Sem patrimônio inicial, não há
+          // percentual — mostra só o "de → para".
+          hint={
+            ind?.net_worth_growth_pct == null
+              ? `de ${money(ind?.net_worth_start)} para ${money(ind?.net_worth_end)}`
+              : `de ${money(ind?.net_worth_start)} para ${money(ind?.net_worth_end)} (${percent(ind.net_worth_growth_pct)})`
+          }
         />
       </div>
 
@@ -411,13 +418,13 @@ export default function Reports() {
                   render: (r) => <span className="text-negative text-sm tabular-nums">{money(r.expense)}</span>,
                 },
                 {
-                  key: 'result',
+                  key: 'balance',
                   header: 'Saldo',
                   align: 'right',
                   width: 110,
                   render: (r) => (
-                    <span className={cx('text-sm font-medium tabular-nums', r.result >= 0 ? 'text-positive' : 'text-negative')}>
-                      {money(r.result)}
+                    <span className={cx('text-sm font-medium tabular-nums', (r.balance ?? 0) >= 0 ? 'text-positive' : 'text-negative')}>
+                      {money(r.balance ?? 0)}
                     </span>
                   ),
                 },

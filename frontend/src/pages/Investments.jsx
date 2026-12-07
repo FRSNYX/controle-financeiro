@@ -37,7 +37,7 @@ function InvestmentForm({ open, onClose, investment, onSaved }) {
   const mutation = useApiMutation({
     mutationFn: (payload) =>
       isEdit ? api.patch(`/investments/${investment.id}`, payload) : api.post('/investments', payload),
-    invalidate: ['investments', 'allocation', 'evolution'],
+    invalidate: ['investments'],
     successMessage: isEdit ? 'Investimento atualizado' : 'Investimento cadastrado',
     onSuccess: () => {
       onSaved?.();
@@ -182,7 +182,7 @@ function MovementForm({ investment, onClose, onSaved }) {
         notes: form.notes || null,
         create_transaction: form.create_transaction,
       }),
-    invalidate: ['investments', 'investment', 'allocation', 'evolution', 'transactions', 'accounts'],
+    invalidate: ['investments', 'transactions'],
     successMessage: 'Movimento registrado',
     onSuccess: () => {
       onSaved?.();
@@ -403,7 +403,7 @@ export default function Investments() {
 
   const deleteMutation = useApiMutation({
     mutationFn: (id) => api.del(`/investments/${id}`),
-    invalidate: ['investments', 'allocation', 'evolution'],
+    invalidate: ['investments'],
     successMessage: 'Investimento excluído',
     onSuccess: () => setDeleting(null),
   });

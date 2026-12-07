@@ -30,7 +30,7 @@ function CategoryForm({ open, onClose, category, kind, parentId, onSaved }) {
   const mutation = useApiMutation({
     mutationFn: (payload) =>
       isEdit ? api.patch(`/categories/${category.id}`, payload) : api.post('/categories', payload),
-    invalidate: ['categories', 'categories-tree', 'category-usage'],
+    invalidate: ['categories'],
     successMessage: isEdit ? 'Categoria atualizada' : 'Categoria criada',
     onSuccess: () => {
       onSaved?.();
@@ -125,14 +125,14 @@ export default function Categories() {
 
   const deleteMutation = useApiMutation({
     mutationFn: (id) => api.del(`/categories/${id}`),
-    invalidate: ['categories', 'categories-tree', 'category-usage'],
+    invalidate: ['categories'],
     successMessage: 'Categoria excluída',
     onSuccess: () => setDeleting(null),
   });
 
   const archiveMutation = useApiMutation({
     mutationFn: ({ id, archived }) => api.patch(`/categories/${id}`, { archived }),
-    invalidate: ['categories', 'categories-tree'],
+    invalidate: ['categories'],
     successMessage: 'Categoria atualizada',
   });
 

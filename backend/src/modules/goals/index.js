@@ -172,21 +172,51 @@ router.post(
     if (amount === 0) throw badRequest('Informe um valor diferente de zero');
     const date = b.date ?? today();
 
+    // O débito só faz sentido numa conta que existe e é da pessoa logada.
+    // Antes, `account_id` não era validado: um id de conta alheia debitaria
+    // a conta de outra pessoa.
+    let account = null;
+    if (b.account_id) {
+      account = await get('SELECT * FROM accounts WHERE id = ? AND user_id = ?', [b.account_id, req.user.id]);
+      if (!account) throw badRequest('Conta de origem não encontrada');
+    }
+    if (b.create_transaction && !account) {
+      throw badRequest('Escolha a conta de origem para debitar o aporte');
+    }
+
     await transaction(async () => {
-      await run(
+      const { lastInsertRowid: contributionId } = await run(
         'INSERT INTO goal_contributions (user_id, goal_id, amount, date, notes) VALUES (?, ?, ?, ?, ?)',
         [req.user.id, goal.id, amount, date, b.notes ?? null],
       );
 
-      if (b.create_transaction && b.account_id && amount > 0) {
-        await run(
+      // Bug 5 — o aporte debita de verdade a conta informada: a transação de
+      // saída é criada junto com o aporte, na mesma transação do banco, então
+      // o dinheiro não "aparece" na meta sem sair de lugar nenhum. A retirada
+      // (valor negativo) faz o caminho inverso: devolve o dinheiro à conta
+      // como receita. O id da transação fica guardado no aporte para que,
+      // ao excluir o aporte, o lançamento seja desfeito junto.
+      if (b.create_transaction && account) {
+        const isWithdrawal = amount < 0;
+        const { lastInsertRowid: txId } = await run(
           `INSERT INTO transactions
              (user_id, kind, description, amount, status, account_id, competence_date,
               due_date, settle_date, expense_nature, payment_method, goal_id, notes)
-           VALUES (?, 'expense', ?, ?, 'settled', ?, ?, ?, ?, 'variable', 'transferencia', ?, ?)`,
-          [req.user.id, `Aporte — ${goal.name}`, amount, b.account_id, date, date, date, goal.id,
-           `Aporte para a meta "${goal.name}"`],
+           VALUES (?, ?, ?, ?, 'settled', ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            req.user.id,
+            isWithdrawal ? 'income' : 'expense',
+            isWithdrawal ? `Retirada — ${goal.name}` : `Aporte — ${goal.name}`,
+            Math.abs(amount),
+            account.id,
+            date, date, date,
+            isWithdrawal ? null : 'variable',
+            'transferencia',
+            goal.id,
+            `${isWithdrawal ? 'Retirada da' : 'Aporte para a'} meta "${goal.name}"`,
+          ],
         );
+        await run('UPDATE goal_contributions SET transaction_id = ? WHERE id = ?', [txId, contributionId]);
       }
 
       // Meta atingida encerra sozinha: não exige ação do usuário.
@@ -212,7 +242,18 @@ router.delete(
       req.params.contributionId, req.params.id, req.user.id,
     ]);
     if (!c) throw notFound('Aporte não encontrado');
-    await run('DELETE FROM goal_contributions WHERE id = ?', [c.id]);
+    // Desfaz o débito/crédito junto: sem isso, excluir o aporte deixava a
+    // despesa órfã na conta. A transação vai para a lixeira (soft delete),
+    // não some de vez.
+    await transaction(async () => {
+      if (c.transaction_id) {
+        await run(
+          'UPDATE transactions SET deleted_at = NOW() WHERE id = ? AND user_id = ? AND deleted_at IS NULL',
+          [c.transaction_id, req.user.id],
+        );
+      }
+      await run('DELETE FROM goal_contributions WHERE id = ?', [c.id]);
+    });
     res.json({ ok: true });
   }),
 );

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   Wallet, TrendingUp, TrendingDown, Scale, LineChart, Gem, ArrowDownCircle,
-  ArrowUpCircle, AlertTriangle, PiggyBank, ArrowRight, CalendarClock, Activity,
+  ArrowUpCircle, ArrowLeftRight, AlertTriangle, PiggyBank, ArrowRight, CalendarClock, Activity,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { usePeriod } from '../context/AppProviders';
@@ -26,7 +26,11 @@ function StatSkeleton() {
 
 /** Linha compacta de lançamento — usada em "últimas" e "próximos vencimentos". */
 function TransactionRow({ tx, showRelative }) {
-  const isIncome = tx.kind === 'income';
+  // A perna de destino de uma transferência é DINHEIRO ENTRANDO na conta:
+  // mostra "+" e tom positivo. Antes, só `income` contava como entrada, e a
+  // transferência aparecia como duas saídas ("−R$ 100,00" duas vezes).
+  const isTransfer = tx.kind === 'transfer_in' || tx.kind === 'transfer_out';
+  const isIncome = tx.kind === 'income' || tx.kind === 'transfer_in';
   return (
     <div className="flex items-center gap-3 py-2.5 border-b border-line/50 last:border-0">
       <div
@@ -35,7 +39,7 @@ function TransactionRow({ tx, showRelative }) {
           isIncome ? 'bg-positive/10 text-positive' : 'bg-negative/10 text-negative',
         )}
       >
-        {isIncome ? <ArrowUpCircle size={16} /> : <ArrowDownCircle size={16} />}
+        {isTransfer ? <ArrowLeftRight size={16} /> : isIncome ? <ArrowUpCircle size={16} /> : <ArrowDownCircle size={16} />}
       </div>
 
       <div className="min-w-0 flex-1">

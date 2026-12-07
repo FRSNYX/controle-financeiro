@@ -165,7 +165,7 @@ function ContributionModal({ goal, onClose, onSaved }) {
         account_id: accountId || null,
         create_transaction: createTx,
       }),
-    invalidate: ['goals', 'goal', 'transactions', 'accounts'],
+    invalidate: ['goals', 'transactions', 'accounts'],
     successMessage: 'Aporte registrado',
     onSuccess: () => {
       onSaved?.();
@@ -218,13 +218,19 @@ function ContributionModal({ goal, onClose, onSaved }) {
         <Field label="Conta de origem" hint="Opcional">
           <Select
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              // Escolheu a conta: o débito vem marcado por padrão. Antes, o
+              // aporte só debitava se a pessoa lembrasse de marcar a caixinha
+              // — e o dinheiro "aparecia" na meta sem sair de lugar nenhum.
+              if (e.target.value) setCreateTx(true);
+            }}
             placeholder="Selecione"
             options={accountOptions(accountsData)}
           />
         </Field>
 
-        {accountId && amount > 0 && (
+        {accountId && amount !== 0 && (
           <label className="flex items-start gap-2.5 cursor-pointer">
             <input
               type="checkbox"
@@ -233,9 +239,13 @@ function ContributionModal({ goal, onClose, onSaved }) {
               onChange={(e) => setCreateTx(e.target.checked)}
             />
             <span>
-              <span className="text-sm text-ink block">Lançar como despesa na conta</span>
+              <span className="text-sm text-ink block">
+                {amount > 0 ? 'Lançar como despesa na conta' : 'Lançar como receita na conta'}
+              </span>
               <span className="text-xs text-muted block mt-0.5">
-                Registra a saída no fluxo de caixa da conta escolhida.
+                {amount > 0
+                  ? 'Registra a saída no fluxo de caixa da conta escolhida.'
+                  : 'Devolve o valor ao fluxo de caixa da conta escolhida.'}
               </span>
             </span>
           </label>

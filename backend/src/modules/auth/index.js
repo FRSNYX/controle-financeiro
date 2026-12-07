@@ -177,7 +177,10 @@ router.post(
 
     const token = randomToken(32);
     const expires = new Date(Date.now() + 60 * 60 * 1000).toISOString(); // 1 hora
-    run('UPDATE users SET reset_token = ?, reset_expires = ? WHERE id = ?', [token, expires, user.id]);
+    // O await é obrigatório: sem ele, a resposta saía antes do token ser
+    // gravado (a redefinição falhava com "Token inválido") e um erro de
+    // banco aqui virava rejeição não tratada, derrubando o servidor.
+    await run('UPDATE users SET reset_token = ?, reset_expires = ? WHERE id = ?', [token, expires, user.id]);
 
     // Sem servidor de e-mail configurado, o token sai no log do servidor.
     // Em produção, plugue aqui o envio real (SMTP/serviço transacional).
@@ -205,8 +208,9 @@ router.post(
          WHERE id = ?`,
         [hash, salt, user.id],
       );
-      // Trocar a senha derruba todas as sessões abertas.
-      run("UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ?", [user.id]);
+      // Trocar a senha derruba todas as sessões abertas. O await (dentro da
+      // transação) garante que a revogação acontece junto com a troca.
+      await run("UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = ?", [user.id]);
     });
 
     await logAudit({ userId: user.id, entity: 'users', entityId: user.id, action: 'update', summary: 'Senha redefinida' });
@@ -231,13 +235,17 @@ router.patch(
   ),
   asyncHandler(async (req, res) => {
     const { name, theme, projection_rate } = req.body;
+    // Arredonda para 4 casas decimais (0,01% de granularidade, igual à
+    // precisão do campo na tela): sem isso, 0,80% digitado virava 0,008000...
+    // no banco e o valor bruto vazava na interface (bug 10).
+    const rate = projection_rate == null ? null : Math.round(projection_rate * 10000) / 10000;
     await run(
       `UPDATE users SET name = COALESCE(?, name),
                         theme = COALESCE(?, theme),
                         projection_rate = COALESCE(?, projection_rate),
                         updated_at = NOW()
        WHERE id = ?`,
-      [name ?? null, theme ?? null, projection_rate ?? null, req.user.id],
+      [name ?? null, theme ?? null, rate, req.user.id],
     );
     res.json({ user: await get('SELECT id, name, email, theme, currency, projection_rate FROM users WHERE id = ?', [req.user.id]) });
   }),

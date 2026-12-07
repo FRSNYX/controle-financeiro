@@ -29,7 +29,7 @@ function TransferForm({ open, onClose, transfer, onSaved }) {
   const mutation = useApiMutation({
     mutationFn: (payload) =>
       isEdit ? api.patch(`/transfers/${transfer.id}`, payload) : api.post('/transfers', payload),
-    invalidate: ['transfers', 'accounts', 'calendar'],
+    invalidate: ['transfers'],
     successMessage: isEdit ? 'Transferência atualizada' : 'Transferência registrada',
     onSuccess: () => {
       onSaved?.();
@@ -162,7 +162,7 @@ export default function Transfers() {
 
   const deleteMutation = useApiMutation({
     mutationFn: (id) => api.del(`/transfers/${id}`),
-    invalidate: ['transfers', 'accounts'],
+    invalidate: ['transfers'],
     successMessage: 'Transferência excluída',
     onSuccess: () => setDeleting(null),
   });

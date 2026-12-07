@@ -349,20 +349,25 @@ export default function Accounts() {
                   {money(account.current_balance)}
                 </p>
 
-                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-line flex-wrap">
-                  {pending !== 0 && (
-                    <span className="flex items-center gap-1 text-xs text-muted">
-                      {pending > 0 ? (
-                        <ArrowUpRight size={13} className="text-positive" />
-                      ) : (
-                        <ArrowDownRight size={13} className="text-negative" />
-                      )}
-                      Previsto: {money(account.predicted_balance)}
-                    </span>
-                  )}
-                  {account.archived && <Badge tone="neutral">Arquivada</Badge>}
-                  {!account.include_in_total && <Badge tone="warning">Fora do total</Badge>}
-                </div>
+                {/* O rodapé só existe quando há algo para mostrar: antes, a
+                    faixa com borda aparecia sempre — mesmo sem pendências nem
+                    selos — deixando um espaço vazio abaixo do saldo (bug 12). */}
+                {(pending !== 0 || account.archived || !account.include_in_total) && (
+                  <div className="flex items-center gap-3 mt-3 pt-3 border-t border-line flex-wrap">
+                    {pending !== 0 && (
+                      <span className="flex items-center gap-1 text-xs text-muted">
+                        {pending > 0 ? (
+                          <ArrowUpRight size={13} className="text-positive" />
+                        ) : (
+                          <ArrowDownRight size={13} className="text-negative" />
+                        )}
+                        Previsto: {money(account.predicted_balance)}
+                      </span>
+                    )}
+                    {account.archived && <Badge tone="neutral">Arquivada</Badge>}
+                    {!account.include_in_total && <Badge tone="warning">Fora do total</Badge>}
+                  </div>
+                )}
               </Card>
             );
           })}

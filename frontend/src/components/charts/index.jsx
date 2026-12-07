@@ -111,6 +111,18 @@ const AXIS_PROPS = (ink) => ({
   tickLine: false,
 });
 
+/**
+ * Domínio do eixo Y dos gráficos de dinheiro (valores em centavos).
+ * Sem isso, o Recharts escala sozinho: com todos os valores em zero, o teto
+ * virava centavos e o eixo mostrava "R$ 0,04" (bug 11). O teto mínimo é
+ * R$ 1,00; séries que podem ser negativas mantêm o mínimo real.
+ * Exportado para o teste de interface poder afirmar o comportamento.
+ */
+export const MONEY_DOMAIN = [
+  (dataMin) => (dataMin >= 0 ? 0 : dataMin),
+  (dataMax) => Math.max(dataMax, 100),
+];
+
 function NoData({ message = 'Sem dados no período selecionado' }) {
   return (
     <div className="h-full flex items-center justify-center">
@@ -133,7 +145,7 @@ export function IncomeExpenseChart({ data, height = 280 }) {
           <BarChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }} barGap={2}>
             <CartesianGrid vertical={false} stroke={t.ink.grid} strokeDasharray="3 3" />
             <XAxis dataKey="label" {...AXIS_PROPS(t.ink)} />
-            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} />
+            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} domain={MONEY_DOMAIN} />
             <Tooltip content={<MoneyTooltip />} cursor={{ fill: t.ink.grid, opacity: 0.35 }} />
             {/* radius nas pontas: 4px arredondado, ancorado na linha de base */}
             <Bar dataKey="income" name="Receitas" fill={t.series.income} radius={[4, 4, 0, 0]} maxBarSize={28} />
@@ -179,7 +191,7 @@ export function BalanceEvolutionChart({
             </defs>
             <CartesianGrid vertical={false} stroke={t.ink.grid} strokeDasharray="3 3" />
             <XAxis dataKey="label" {...AXIS_PROPS(t.ink)} />
-            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} />
+            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} domain={MONEY_DOMAIN} />
             <Tooltip content={<MoneyTooltip />} cursor={{ stroke: t.ink.axis, strokeWidth: 1 }} />
             {hasNegative && <ReferenceLine y={0} stroke={t.ink.axis} strokeWidth={1} />}
             <Area
@@ -222,7 +234,7 @@ export function NetWorthChart({ data, height = 300 }) {
           <LineChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke={t.ink.grid} strokeDasharray="3 3" />
             <XAxis dataKey="label" {...AXIS_PROPS(t.ink)} />
-            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} />
+            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} domain={MONEY_DOMAIN} />
             <Tooltip content={<MoneyTooltip />} cursor={{ stroke: t.ink.axis, strokeWidth: 1 }} />
             {series.map((s) => (
               <Line
@@ -380,7 +392,7 @@ export function ResultChart({ data, height = 240 }) {
         <BarChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={t.ink.grid} strokeDasharray="3 3" />
           <XAxis dataKey="label" {...AXIS_PROPS(t.ink)} />
-          <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} />
+          <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} domain={MONEY_DOMAIN} />
           <Tooltip content={<MoneyTooltip />} cursor={{ fill: t.ink.grid, opacity: 0.35 }} />
           <ReferenceLine y={0} stroke={t.ink.axis} strokeWidth={1} />
           <Bar dataKey="result" name="Resultado" radius={[4, 4, 0, 0]} maxBarSize={30}>
@@ -426,7 +438,7 @@ export function ProjectionChart({ scenarios, currentValue, height = 240 }) {
           <BarChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke={t.ink.grid} strokeDasharray="3 3" />
             <XAxis dataKey="label" {...AXIS_PROPS(t.ink)} />
-            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} />
+            <YAxis {...AXIS_PROPS(t.ink)} tickFormatter={moneyShort} width={70} domain={MONEY_DOMAIN} />
             <Tooltip content={<MoneyTooltip showTotal />} cursor={{ fill: t.ink.grid, opacity: 0.35 }} />
             {stack.map((s, i) => (
               <Bar

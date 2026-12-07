@@ -1,4 +1,4 @@
-import { today } from './dates.js';
+import { today, toSaoPauloISO } from './dates.js';
 
 /**
  * Construtor único de filtros sobre `transactions`.
@@ -143,6 +143,10 @@ export function serializeTx(row, todayISO = today()) {
   if (!row) return null;
   return {
     ...row,
+    // `deleted_at` é TIMESTAMPTZ: a Lixeira exibe essa data, então ela sai
+    // daqui já convertida para o horário de São Paulo (bug 7). As demais
+    // datas do lançamento são DATE, sem problema de fuso.
+    deleted_at: row.deleted_at ? toSaoPauloISO(row.deleted_at) : row.deleted_at,
     neutral: !!row.neutral,
     is_overdue: row.status === 'pending' && row.due_date < todayISO,
     status_label: statusLabel(row, todayISO),

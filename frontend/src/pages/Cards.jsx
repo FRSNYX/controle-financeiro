@@ -175,7 +175,7 @@ function PayInvoiceModal({ invoice, card, onClose, onPaid }) {
         amount: amount / 100,
         date,
       }),
-    invalidate: ['cards', 'accounts', 'transactions', 'invoices'],
+    invalidate: ['invoices'],
     successMessage: (r) => r.message,
     onSuccess: () => {
       onPaid?.();

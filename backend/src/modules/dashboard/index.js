@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { all, get } from '../../db/index.js';
 import { validateQuery } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/errors.js';
-import { pct } from '../../utils/money.js';
+import { pct, pctOrNull } from '../../utils/money.js';
 import { today, monthKey, monthRange, monthsBetween, addMonths } from '../../utils/dates.js';
 import { TX_SELECT, serializeTx } from '../../utils/txQuery.js';
 import { buildMonthlySeries } from '../../utils/series.js';
@@ -193,8 +193,9 @@ router.get(
         savings_rate: pct(result, totals.income_total),
       },
       comparison: {
-        income_change: pct(totals.income_total - prev.income_total, prev.income_total),
-        expense_change: pct(totals.expense_total - prev.expense_total, prev.expense_total),
+        // Sem mês anterior não há variação: `null` em vez de "▲0.0%" (bug 9).
+        income_change: pctOrNull(totals.income_total - prev.income_total, prev.income_total),
+        expense_change: pctOrNull(totals.expense_total - prev.expense_total, prev.expense_total),
         result_previous: prev.income_total - prev.expense_total,
       },
       charts: {

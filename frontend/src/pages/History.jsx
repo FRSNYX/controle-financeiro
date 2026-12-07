@@ -144,7 +144,7 @@ function TrashTab() {
 
   const restoreMutation = useApiMutation({
     mutationFn: (id) => api.post(`/history/trash/${id}/restore`),
-    invalidate: ['trash', 'transactions', 'accounts', 'history'],
+    invalidate: ['history'],
     successMessage: 'Lançamento restaurado',
     onSuccess: refetch,
   });

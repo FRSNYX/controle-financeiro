@@ -85,6 +85,34 @@ export function monthsBetween(startISO, endISO) {
 export const diffDays = (aISO, bISO) =>
   Math.round((parseISO(bISO).getTime() - parseISO(aISO).getTime()) / 86400000);
 
+/**
+ * Fuso exibido no app: America/Sao_Paulo.
+ *
+ * O banco grava TIMESTAMPTZ (instante absoluto) e o servidor roda em UTC, então
+ * fatiar a string bruta (`slice(0, 10)`) mostrava a data/hora de UTC — 3h a
+ * mais que São Paulo (bug 7). Aqui o instante é convertido para o horário de
+ * Brasília antes de virar texto, no formato 'YYYY-MM-DDTHH:mm:ss' (sem fuso,
+ * igual ao que o frontend já sabe exibir).
+ */
+const spFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function toSaoPauloISO(value) {
+  if (!value) return value;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  const parts = Object.fromEntries(spFormatter.formatToParts(d).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
 const FREQUENCY_STEPS = {
   daily: { unit: 'day', n: 1 },
   weekly: { unit: 'day', n: 7 },

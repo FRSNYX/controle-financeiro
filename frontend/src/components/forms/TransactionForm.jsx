@@ -114,7 +114,7 @@ export default function TransactionForm({ open, onClose, kind, transaction, onSa
       }
       return created;
     },
-    invalidate: ['transactions', 'accounts', 'cards', 'budgets', 'calendar', 'reports'],
+    invalidate: ['transactions'],
     successMessage: (res) =>
       isEdit ? 'Lançamento atualizado' : (res.count > 1 ? `${res.count} lançamentos criados` : 'Lançamento criado'),
     onSuccess: () => {

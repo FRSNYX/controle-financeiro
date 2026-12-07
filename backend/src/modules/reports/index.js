@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { all, get } from '../../db/index.js';
 import { validateQuery } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/errors.js';
-import { pct, toReais, formatBRL } from '../../utils/money.js';
+import { pct, pctOrNull, toReais, formatBRL } from '../../utils/money.js';
 import { today, monthKey, monthRange, monthsBetween, addMonths } from '../../utils/dates.js';
 import { buildTxFilters, TX_SELECT, serializeTx } from '../../utils/txQuery.js';
 import { filterSchema, toFilterInput } from '../transactions/index.js';
@@ -186,15 +186,16 @@ router.get(
         net_worth_start: startNet,
         net_worth_end: endNet,
         net_worth_growth: endNet - startNet,
-        net_worth_growth_pct: pct(endNet - startNet, startNet),
+        // Sem patrimônio no início do período, o percentual não existe.
+        net_worth_growth_pct: pctOrNull(endNet - startNet, startNet),
       },
       comparison: {
         period: { from: prevFrom, to: prevTo },
         income: prev.income,
         expense: prev.expense,
         result: prev.income - prev.expense,
-        income_change_pct: pct(totals.income - prev.income, prev.income),
-        expense_change_pct: pct(totals.expense - prev.expense, prev.expense),
+        income_change_pct: pctOrNull(totals.income - prev.income, prev.income),
+        expense_change_pct: pctOrNull(totals.expense - prev.expense, prev.expense),
       },
     });
   }),
@@ -254,7 +255,17 @@ router.get(
       `SELECT a.id, a.name, a.type, a.color,
               COALESCE(SUM(CASE WHEN t.kind = 'income'  THEN t.amount END), 0) AS income,
               COALESCE(SUM(CASE WHEN t.kind = 'expense' THEN t.amount END), 0) AS expense,
-              COUNT(t.id) AS tx_count
+              COUNT(t.id) AS tx_count,
+              -- Saldo atual da conta (RN-01): saldo inicial + TODOS os
+              -- lançamentos liquidados, incluindo as pernas de transferência
+              -- (transfer_in soma, transfer_out subtrai). Antes, a coluna
+              -- "Saldo" mostrava só o resultado do período, então uma conta
+              -- com saldo real aparecia com R$ 0,00.
+              a.initial_balance + COALESCE((
+                SELECT SUM(CASE WHEN t2.kind IN ('income','transfer_in') THEN t2.amount ELSE -t2.amount END)
+                  FROM transactions t2
+                 WHERE t2.account_id = a.id AND t2.deleted_at IS NULL AND t2.status = 'settled'
+              ), 0) AS balance
          FROM accounts a
          LEFT JOIN transactions t ON t.account_id = a.id AND t.deleted_at IS NULL
               AND t.neutral = 0 AND t.status <> 'canceled'

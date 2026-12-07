@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { all, get, run } from '../../db/index.js';
 import { validate, validateQuery } from '../../middleware/validate.js';
 import { asyncHandler, notFound } from '../../utils/errors.js';
-import { today, addDays } from '../../utils/dates.js';
+import { today, addDays, toSaoPauloISO } from '../../utils/dates.js';
 import { TX_SELECT, serializeTx } from '../../utils/txQuery.js';
 import { notify } from '../../utils/audit.js';
 
@@ -41,8 +41,8 @@ router.get(
 
     if (q.entity) { where.push('entity = ?'); params.push(q.entity); }
     if (q.action) { where.push('action = ?'); params.push(q.action); }
-    if (q.from) { where.push('created_at::date >= ?'); params.push(q.from); }
-    if (q.to) { where.push('created_at::date <= ?'); params.push(q.to); }
+    if (q.from) { where.push("(created_at AT TIME ZONE 'America/Sao_Paulo')::date >= ?"); params.push(q.from); }
+    if (q.to) { where.push("(created_at AT TIME ZONE 'America/Sao_Paulo')::date <= ?"); params.push(q.to); }
     if (q.search) { where.push('summary LIKE ?'); params.push(`%${q.search}%`); }
 
     const clause = where.join(' AND ');
@@ -53,15 +53,21 @@ router.get(
     const { total } = await get(`SELECT COUNT(*) AS total FROM audit_log WHERE ${clause}`, params);
 
     res.json({
-      data: rows.map((r) => ({
-        ...r,
-        entity_label: ENTITY_LABELS[r.entity] ?? r.entity,
-        action_label: ACTION_LABELS[r.action] ?? r.action,
-        date: r.created_at.slice(0, 10),
-        time: r.created_at.slice(11, 19),
-        before: r.before_json ? JSON.parse(r.before_json) : null,
-        after: r.after_json ? JSON.parse(r.after_json) : null,
-      })),
+      data: rows.map((r) => {
+        // `created_at` é TIMESTAMPTZ: converte o instante para o horário de
+        // São Paulo antes de separar data e hora (antes, o fatiamento direto
+        // da string mostrava a hora em UTC — bug 7).
+        const sp = toSaoPauloISO(r.created_at);
+        return {
+          ...r,
+          entity_label: ENTITY_LABELS[r.entity] ?? r.entity,
+          action_label: ACTION_LABELS[r.action] ?? r.action,
+          date: sp.slice(0, 10),
+          time: sp.slice(11, 19),
+          before: r.before_json ? JSON.parse(r.before_json) : null,
+          after: r.after_json ? JSON.parse(r.after_json) : null,
+        };
+      }),
       pagination: { page: q.page, pageSize: q.pageSize, total, totalPages: Math.max(1, Math.ceil(total / q.pageSize)) },
     });
   }),

@@ -71,10 +71,15 @@ async function assertOwnership(userId, data) {
       throw badRequest(`${label} não encontrado(a)`);
     }
   };
-  check('accounts', data.account_id, 'Conta');
-  check('categories', data.category_id, 'Categoria');
-  check('categories', data.subcategory_id, 'Subcategoria');
-  check('credit_cards', data.card_id, 'Cartão');
+  // Sem os awaits, as verificações viravam promessas soltas: a validação
+  // nunca bloqueava de fato (o lançamento era criado com o cartão/conta de
+  // outra pessoa) e o erro virava rejeição não tratada, derrubando o servidor.
+  await Promise.all([
+    check('accounts', data.account_id, 'Conta'),
+    check('categories', data.category_id, 'Categoria'),
+    check('categories', data.subcategory_id, 'Subcategoria'),
+    check('credit_cards', data.card_id, 'Cartão'),
+  ]);
 }
 
 const INSERT_SQL = `

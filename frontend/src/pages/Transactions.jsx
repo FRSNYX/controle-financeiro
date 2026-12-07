@@ -66,7 +66,7 @@ export default function Transactions({ kind }) {
 
   const settleMutation = useApiMutation({
     mutationFn: ({ id, settled }) => api.post(`/transactions/${id}/settle`, { settled }),
-    invalidate: ['transactions', 'accounts', 'budgets', 'cards', 'calendar'],
+    invalidate: ['transactions'],
     successMessage: (res) =>
       res.data.status === 'settled'
         ? `Marcado como ${isIncome ? 'recebido' : 'pago'}`
@@ -75,13 +75,13 @@ export default function Transactions({ kind }) {
 
   const duplicateMutation = useApiMutation({
     mutationFn: (id) => api.post(`/transactions/${id}/duplicate`, {}),
-    invalidate: ['transactions', 'accounts'],
+    invalidate: ['transactions'],
     successMessage: 'Lançamento duplicado para o mês seguinte',
   });
 
   const deleteMutation = useApiMutation({
     mutationFn: ({ id, scope }) => api.del(`/transactions/${id}`, { scope }),
-    invalidate: ['transactions', 'accounts', 'budgets', 'cards', 'calendar'],
+    invalidate: ['transactions'],
     successMessage: (res) => `${res.deleted} lançamento(s) excluído(s)`,
     onSuccess: () => setDeleting(null),
   });

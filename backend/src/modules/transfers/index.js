@@ -170,7 +170,9 @@ router.patch(
         [next.from_account_id, next.to_account_id, next.amount, next.fee, next.date, next.description, next.notes, before.id],
       );
       // Recriar as pernas é mais simples e seguro do que sincronizá-las campo a campo.
-      run('DELETE FROM transactions WHERE transfer_id = ?', [before.id]);
+      // O await é obrigatório: sem ele, o DELETE corria solto no pool e podia
+      // apagar as pernas novas que acabaram de ser criadas.
+      await run('DELETE FROM transactions WHERE transfer_id = ?', [before.id]);
       await createTransferLegs(req.user.id, { id: before.id, ...next }, { from, to });
       return await get('SELECT * FROM transfers WHERE id = ?', [before.id]);
     });

@@ -595,35 +595,72 @@ export function ToastViewport() {
 // ==============================================================
 export function Dropdown({ trigger, children, align = 'right' }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+  const [pos, setPos] = useState(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  // O menu vive num portal no body, com posição fixa medida a partir do
+  // botão: antes ele era `absolute` dentro da célula da tabela, e o
+  // `overflow-x-auto` da tabela cortava o menu na borda direita (bug 6).
+  // Agora ele sempre cabe na viewport: encosta na borda direita quando
+  // preciso e abre para cima quando não cabe embaixo.
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const menuWidth = menuRef.current?.offsetWidth ?? 200;
+    const menuHeight = menuRef.current?.offsetHeight ?? 200;
+    const margin = 8;
+    let left = align === 'right' ? r.right - menuWidth : r.left;
+    left = Math.max(margin, Math.min(left, window.innerWidth - menuWidth - margin));
+    let top = r.bottom + 4;
+    if (top + menuHeight > window.innerHeight - margin) {
+      top = Math.max(margin, r.top - menuHeight - 4);
+    }
+    setPos({ top, left });
+  };
 
   useEffect(() => {
     if (!open) return;
-    const onClick = (e) => !ref.current?.contains(e.target) && setOpen(false);
+    updatePosition();
+    const onClick = (e) => {
+      if (!triggerRef.current?.contains(e.target) && !menuRef.current?.contains(e.target)) {
+        setOpen(false);
+      }
+    };
     const onKey = (e) => e.key === 'Escape' && setOpen(false);
+    // Rolar a página com o menu aberto deixaria ele no lugar errado.
+    const onScroll = () => setOpen(false);
+    window.addEventListener('resize', updatePosition);
     document.addEventListener('mousedown', onClick);
     document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
     return () => {
+      window.removeEventListener('resize', updatePosition);
       document.removeEventListener('mousedown', onClick);
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
     };
   }, [open]);
 
   return (
-    <div className="relative" ref={ref}>
-      <div onClick={() => setOpen((o) => !o)}>{trigger}</div>
-      {open && (
-        <div
-          className={cx(
-            'absolute mt-1 min-w-[180px] rounded-lg border border-line bg-surface shadow-xl z-40 py-1 animate-in',
-            align === 'right' ? 'right-0' : 'left-0',
-          )}
-          onClick={() => setOpen(false)}
-        >
-          {children}
-        </div>
-      )}
-    </div>
+    <>
+      <div ref={triggerRef} onClick={() => setOpen((o) => !o)}>
+        {trigger}
+      </div>
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="fixed min-w-[180px] rounded-lg border border-line bg-surface shadow-xl z-50 py-1 animate-in"
+            style={pos ? { top: pos.top, left: pos.left } : { visibility: 'hidden' }}
+            onClick={() => setOpen(false)}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

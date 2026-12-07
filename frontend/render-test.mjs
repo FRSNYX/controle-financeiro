@@ -59,9 +59,11 @@ for (const prop of ['offsetWidth', 'offsetHeight', 'clientWidth', 'clientHeight'
 }
 
 // O app chama /api/... relativo; aqui apontamos para a API real.
+// A API é chamada com objeto URL; o shim precisa aceitar URL e string.
+// (Sem o `?.href`, `input.url` é undefined e o fetch quebra.)
 const fetchOriginal = globalThis.fetch;
 definir('fetch', (input, init) => {
-  const url = typeof input === 'string' ? input : input.url;
+  const url = typeof input === 'string' ? input : (input?.url ?? input?.href ?? String(input));
   return fetchOriginal(url.startsWith('/') ? `${BASE}${url}` : url, init);
 });
 

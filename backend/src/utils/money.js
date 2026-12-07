@@ -39,3 +39,15 @@ export function pct(part, whole) {
   if (w === 0) return 0;
   return Math.round((Number(part) / w) * 10000) / 100;
 }
+
+/**
+ * Igual ao `pct`, mas devolve `null` quando não há base de comparação
+ * (denominador zero). Usado nas variações mês a mês: sem mês anterior, não
+ * existe variação — mostrar "▲0.0%" seria inventar um número (bug 9). O
+ * componente `Stat` já esconde a tendência quando ela é `null`.
+ */
+export function pctOrNull(part, whole) {
+  const w = Number(whole) || 0;
+  if (w === 0) return null;
+  return Math.round((Number(part) / w) * 10000) / 100;
+}

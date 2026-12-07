@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   User, Lock, Palette, Database, Upload, Download, FileUp, AlertTriangle,
   Sun, Moon, Check, TrendingUp, ShieldCheck,
@@ -20,11 +20,24 @@ function ProfileTab() {
   const [name, setName] = useState(user?.name ?? '');
   const [rate, setRate] = useState(((user?.projection_rate ?? 0.008) * 100).toFixed(2));
 
+  // O usuário carrega de forma assíncrona: sem isso, os campos nasciam com
+  // os valores padrão (nome vazio, 0,80%) e nunca eram atualizados quando o
+  // perfil chegava — salvar então gravaria o valor errado por cima do certo.
+  // Sincroniza só na troca de conta, para não apagar o que está sendo digitado.
+  const userId = user?.id;
+  useEffect(() => {
+    if (!user) return;
+    setName(user.name ?? '');
+    setRate(((user.projection_rate ?? 0.008) * 100).toFixed(2));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
   const [passwords, setPasswords] = useState({ current: '', next: '', confirm: '' });
 
   const profileMutation = useApiMutation({
     mutationFn: () =>
       api.patch('/auth/me', { name: name.trim(), projection_rate: Number(rate) / 100 }),
+    invalidate: ['user'],
     successMessage: 'Perfil atualizado',
     onSuccess: (data) => updateUser(data.user),
   });
@@ -194,7 +207,7 @@ function DataTab() {
       if (importKind) fd.append('kind', importKind);
       return api.upload('/data/import', fd);
     },
-    invalidate: ['transactions', 'accounts', 'dashboard'],
+    invalidate: ['transactions', 'accounts', 'cards', 'investments', 'goals', 'budgets'],
     successMessage: (r) => r.message,
     onSuccess: () => {
       setPreview(null);
